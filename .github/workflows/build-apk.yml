@@ -1,0 +1,59 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'AlAmeerTailoring-Android.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project ZIP
+        run: |
+          mkdir project
+          unzip -q AlAmeerTailoring-Android.zip -d project
+
+      - name: Build Android APK
+        id: build
+        run: |
+          wrapper=$(find project -type f -name gradlew | head -n 1)
+
+          if [ -z "$wrapper" ]; then
+            echo "Gradle wrapper not found!"
+            exit 1
+          fi
+
+          chmod +x "$wrapper"
+          project_dir=$(dirname "$wrapper")
+
+          cd "$project_dir"
+          ./gradlew assembleDebug
+
+          apk=$(find "$project_dir" -type f -name '*.apk' -path '*/build/outputs/apk/debug/*' | head -n 1)
+
+          if [ -z "$apk" ]; then
+            echo "APK file not found!"
+            exit 1
+          fi
+
+          echo "apk_path=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlAmeer-Tailoring-APK
+          path: ${{ steps.build.outputs.apk_path }}
